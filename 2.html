@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>악보 읽기 연습 🎹</title>
+  <script src="https://unpkg.com/vexflow@4.2.3/build/cjs/vexflow-debug.js"></script>
+  <script src="https://unpkg.com/tone@14.8.39/build/Tone.js"></script>
+  <style>
+    body {
+      font-family: "Noto Sans KR", sans-serif;
+      text-align: center;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      color: #111827;
+    }
+    #staff {
+      display: flex;
+      justify-content: center;
+      margin: 30px 0;
+    }
+    #message {
+      font-size: 20px;
+      margin-top: 15px;
+      height: 30px;
+    }
+    .keyboard {
+      position: relative;
+      width: 420px; /* 한 옥타브 (7개 x 60px) */
+      height: 200px;
+      margin: 0 auto;
+      user-select: none;
+    }
+    .white {
+      position: relative;
+      float: left;
+      width: 60px;
+      height: 200px;
+      border: 1px solid #999;
+      background: white;
+      border-radius: 0 0 5px 5px;
+      cursor: pointer;
+      z-index: 1;
+      box-sizing: border-box;
+    }
+    .white:active {
+      background: #e5e7eb;
+    }
+    .black {
+      position: absolute;
+      width: 40px;
+      height: 120px;
+      background: black;
+      border-radius: 0 0 4px 4px;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .black:active {
+      background: #333;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎵 악보 읽기 연습 🎹</h1>
+  <div id="staff"></div>
+  <div id="keyboard" class="keyboard"></div>
+  <div id="message"></div>
+
+  <script>
+    const { Renderer, Stave, StaveNote, Formatter } = Vex.Flow;
+    const synth = new Tone.Synth().toDestination();
+
+    const NOTES = ["C", "D", "E", "F", "G", "A", "B"];
+    let currentNote = null;
+    let currentClef = "treble";
+
+    const staffDiv = document.getElementById("staff");
+    const message = document.getElementById("message");
+    const keyboard = document.getElementById("keyboard");
+
+    // 🎹 한 옥타브 (C4~C5)
+    const whiteNotes = ["C4", "D4", "E4", "F4", "G4", "A4", "B4"];
+    const blackNotes = {
+      "C4": "C#4",
+      "D4": "D#4",
+      "F4": "F#4",
+      "G4": "G#4",
+      "A4": "A#4"
+    };
+
+    // 흰 건반 생성
+    whiteNotes.forEach((note) => {
+      const whiteKey = document.createElement("div");
+      whiteKey.className = "white";
+      whiteKey.dataset.note = note;
+      whiteKey.onclick = () => playAndCheck(note);
+      keyboard.appendChild(whiteKey);
+    });
+
+    // 검은 건반 정확히 흰건반 사이에 배치
+    const blackPositions = {
+      "C4": 45,
+      "D4": 105,
+      "F4": 225,
+      "G4": 285,
+      "A4": 345,
+    };
+
+    Object.entries(blackNotes).forEach(([base, sharp]) => {
+      const blackKey = document.createElement("div");
+      blackKey.className = "black";
+      blackKey.dataset.note = sharp;
+      blackKey.style.left = `${blackPositions[base]}px`;
+      blackKey.onclick = (e) => {
+        e.stopPropagation();
+        playAndCheck(sharp);
+      };
+      keyboard.appendChild(blackKey);
+    });
+
+    // 🎼 랜덤 음자리표 + 음표 선택
+    function getRandomNoteAndClef() {
+      const clef = Math.random() > 0.5 ? "treble" : "bass";
+      let octaveRange = clef === "treble" ? [4, 5] : [3, 4];
+      const note = NOTES[Math.floor(Math.random() * NOTES.length)];
+      const octave = octaveRange[Math.floor(Math.random() * octaveRange.length)];
+      return { clef, note: `${note}/${octave}` };
+    }
+
+    // 악보 표시
+    function drawNote() {
+      staffDiv.innerHTML = "";
+      const renderer = new Renderer(staffDiv, Renderer.Backends.SVG);
+      renderer.resize(350, 160);
+      const context = renderer.getContext();
+      const stave = new Stave(10, 40, 320);
+
+      const { clef, note } = getRandomNoteAndClef();
+      currentClef = clef;
+      currentNote = note;
+
+      stave.addClef(clef).setContext(context).draw();
+
+      const staveNote = new StaveNote({
+        keys: [currentNote],
+        duration: "q",
+        clef: clef,
+      });
+
+      Formatter.FormatAndDraw(context, stave, [staveNote]);
+    }
+
+    // 소리 + 정답 판정
+    function playAndCheck(noteName) {
+      synth.triggerAttackRelease(noteName, "8n");
+      const answer = noteName[0];
+      const correct = currentNote[0] === answer;
+      if (correct) {
+        message.textContent = `✅ 정답! (${currentClef} - ${currentNote})`;
+        message.style.color = "green";
+      } else {
+        message.textContent = `❌ 오답! 정답은 ${currentClef} - ${currentNote}`;
+        message.style.color = "red";
+      }
+      setTimeout(() => {
+        drawNote();
+        message.textContent = "";
+      }, 1000);
+    }
+
+    drawNote();
+  </script>
+</body>
+</html>
